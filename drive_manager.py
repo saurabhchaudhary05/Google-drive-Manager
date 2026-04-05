@@ -2,21 +2,38 @@
 Google Drive API backend — authentication, queries, analytics, and copy operations.
 """
 
-import os
-import pickle
+import json
 import logging
 import time
 from typing import Optional, List, Dict, Tuple
 from collections import Counter
 
 from google.auth.transport.requests import Request
-from google_auth_oauthlib.flow import InstalledAppFlow
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
-from config import SCOPES, CREDENTIALS_PATH, TOKEN_PATH, FOLDER_MIME, get_file_info
+from config import SCOPES, FOLDER_MIME, get_file_info
 
 logger = logging.getLogger(__name__)
+
+
+def _get_redirect_uri(client_config: dict) -> str:
+    """Pick the correct redirect URI from the client config."""
+    # Desktop app ("installed") — use http://localhost
+    if "installed" in client_config:
+        uris = client_config["installed"].get("redirect_uris", [])
+        # Prefer http://localhost if listed, otherwise first URI
+        for u in uris:
+            if "localhost" in u:
+                return u
+        return uris[0] if uris else "http://localhost"
+    # Web app ("web") — use the first registered redirect URI
+    if "web" in client_config:
+        uris = client_config["web"].get("redirect_uris", [])
+        return uris[0] if uris else "http://localhost"
+    return "http://localhost"
 
 
 class GoogleDriveManager:
@@ -26,34 +43,75 @@ class GoogleDriveManager:
         self.service = None
         self.creds = None
 
-    # ── Authentication ──────────────────────────────────────────────────
-    def authenticate(self) -> bool:
-        try:
-            if os.path.exists(TOKEN_PATH):
-                with open(TOKEN_PATH, 'rb') as token:
-                    self.creds = pickle.load(token)
+    # ── Session-based authentication (scalable, multi-user) ─────────────
 
-            if not self.creds or not self.creds.valid:
-                if self.creds and self.creds.expired and self.creds.refresh_token:
+    @staticmethod
+    def build_auth_url(client_config: dict) -> Tuple[Flow, str]:
+        """Build an OAuth authorization URL from an uploaded client config.
+        Returns (flow, auth_url).
+        """
+        redirect_uri = _get_redirect_uri(client_config)
+        flow = Flow.from_client_config(client_config, scopes=SCOPES,
+                                       redirect_uri=redirect_uri)
+        auth_url, _ = flow.authorization_url(prompt="consent",
+                                             access_type="offline")
+        return flow, auth_url
+
+    @staticmethod
+    def exchange_code(flow: Flow, code: str) -> Credentials:
+        """Exchange the authorization code for credentials."""
+        flow.fetch_token(code=code)
+        return flow.credentials
+
+    @staticmethod
+    def creds_to_dict(creds: Credentials) -> dict:
+        """Serialize credentials to a JSON-safe dict for session storage."""
+        return {
+            "token": creds.token,
+            "refresh_token": creds.refresh_token,
+            "token_uri": creds.token_uri,
+            "client_id": creds.client_id,
+            "client_secret": creds.client_secret,
+            "scopes": list(creds.scopes or []),
+        }
+
+    @staticmethod
+    def creds_from_dict(data: dict) -> Credentials:
+        """Deserialize credentials stored in session state."""
+        return Credentials(
+            token=data["token"],
+            refresh_token=data.get("refresh_token"),
+            token_uri=data["token_uri"],
+            client_id=data["client_id"],
+            client_secret=data["client_secret"],
+            scopes=data.get("scopes"),
+        )
+
+    def authenticate_from_session(self, creds_dict: dict) -> bool:
+        """Authenticate using credentials stored in Streamlit session state."""
+        try:
+            self.creds = self.creds_from_dict(creds_dict)
+            if not self.creds.valid:
+                if self.creds.expired and self.creds.refresh_token:
                     self.creds.refresh(Request())
                 else:
-                    if not os.path.exists(CREDENTIALS_PATH):
-                        logger.error("Credentials file not found")
-                        return False
-                    flow = InstalledAppFlow.from_client_secrets_file(
-                        CREDENTIALS_PATH, SCOPES
-                    )
-                    self.creds = flow.run_local_server(port=0)
-
-                with open(TOKEN_PATH, 'wb') as token:
-                    pickle.dump(self.creds, token)
-
+                    logger.error("Session credentials invalid and cannot refresh")
+                    return False
             self.service = build('drive', 'v3', credentials=self.creds)
-            logger.info("Authentication successful")
+            logger.info("Session authentication successful")
             return True
         except Exception as e:
-            logger.error(f"Authentication error: {e}")
+            logger.error(f"Session authentication error: {e}")
             return False
+
+    def authenticate(self) -> bool:
+        """Re-use already-loaded creds (set by authenticate_from_session)."""
+        if self.service:
+            return True
+        if self.creds and self.creds.valid:
+            self.service = build('drive', 'v3', credentials=self.creds)
+            return True
+        return False
 
     # ── Drive information ───────────────────────────────────────────────
     def get_storage_info(self) -> Optional[Dict]:
@@ -61,7 +119,8 @@ class GoogleDriveManager:
             return self.service.about().get(
                 fields='storageQuota, user'
             ).execute()
-        except HttpError:
+        except Exception as e:
+            logger.error(f"get_storage_info error: {e}")
             return None
 
     def get_recent_files(self, count: int = 20) -> List[Dict]:
@@ -73,7 +132,8 @@ class GoogleDriveManager:
                 q='trashed=false'
             ).execute()
             return results.get('files', [])
-        except HttpError:
+        except Exception as e:
+            logger.error(f"get_recent_files error: {e}")
             return []
 
     def search_files(self, query: str, max_results: int = 50) -> List[Dict]:

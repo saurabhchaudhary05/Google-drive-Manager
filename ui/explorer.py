@@ -2,21 +2,26 @@
 Explorer tab — file search and folder browser with filtering.
 """
 
-import os
 import streamlit as st
 
-from config import TOKEN_PATH, get_file_info
+from config import get_file_info
 from drive_manager import GoogleDriveManager
 
 
 def render_explorer(mgr: GoogleDriveManager):
     st.markdown("## 🗂️ Folder Explorer")
 
-    if not os.path.exists(TOKEN_PATH):
-        st.info("Authenticate via the sidebar first.")
+    if not st.session_state.get('authenticated'):
+        st.markdown("""
+        <div class="welcome-card">
+            <span class="welcome-icon">🗂️</span>
+            <div class="welcome-title">Folder Explorer</div>
+            <div class="welcome-desc">Authenticate via the sidebar to search files and browse your Drive folders.</div>
+        </div>
+        """, unsafe_allow_html=True)
         return
 
-    if not mgr.service and not mgr.authenticate():
+    if not mgr.service:
         st.error("Could not connect.")
         return
 
@@ -37,14 +42,18 @@ def render_explorer(mgr: GoogleDriveManager):
 
     if st.session_state.get('search_results'):
         results = st.session_state['search_results']
-        st.success(f"Found **{len(results)}** results")
+        st.markdown(f"""
+        <div style="margin:0.5rem 0 1rem;">
+            <span class="badge badge-success">Found {len(results)} results</span>
+        </div>
+        """, unsafe_allow_html=True)
         for f in results:
             label, icon, _ = get_file_info(f.get('mimeType', ''))
             st.markdown(f"""
             <div class="file-row">
                 <span class="file-icon">{icon}</span>
                 <span class="file-name">{f['name']}</span>
-                <span class="file-meta">{label} · <code>{f['id'][:20]}…</code></span>
+                <span class="file-meta">{label}</span>
             </div>
             """, unsafe_allow_html=True)
 
@@ -65,14 +74,28 @@ def render_explorer(mgr: GoogleDriveManager):
                     if filter_text.lower() in f['name'].lower()] \
             if filter_text else folders
 
-        st.caption(f"Showing {len(filtered)} of {len(folders)} folders")
+        st.markdown(f"""
+        <div style="margin:0.5rem 0 1rem;">
+            <span class="badge badge-info">Showing {len(filtered)} of {len(folders)} folders</span>
+        </div>
+        """, unsafe_allow_html=True)
 
         for folder in filtered:
             mod = folder.get('modifiedTime', '')[:10]
-            c1, c2, c3 = st.columns([4, 3, 1])
-            with c1:
-                st.markdown(f"📁 **{folder['name']}**")
-            with c2:
-                st.code(folder['id'], language=None)
-            with c3:
-                st.caption(mod)
+            fid = folder['id']
+            short_id = fid[:18] + '…' if len(fid) > 18 else fid
+            st.markdown(f"""
+            <div class="folder-card">
+                <span style="font-size:1.3rem;">📁</span>
+                <span class="folder-name">{folder['name']}</span>
+                <span class="folder-id">{short_id}</span>
+                <span class="folder-date">{mod}</span>
+            </div>
+            """, unsafe_allow_html=True)
+    elif not st.session_state.get('folder_cache'):
+        st.markdown("""
+        <div class="empty-state">
+            <span class="empty-icon">📂</span>
+            <div class="empty-text">Click "Load Folders" to browse your Drive</div>
+        </div>
+        """, unsafe_allow_html=True)

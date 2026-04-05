@@ -8,53 +8,64 @@ import streamlit as st
 def render_help():
     st.markdown("## 💡 Help & Information")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.markdown("""
-        <div class="glass-panel">
-            <h4>✨ Features</h4>
-            <ul>
-                <li>Interactive storage dashboard with live charts</li>
-                <li>Full-text file search across your Drive</li>
-                <li>Deep folder analytics & file-type breakdown</li>
-                <li>Visual folder tree explorer</li>
-                <li>Recursive folder copy with progress tracking</li>
-                <li>Copy history & activity timeline</li>
-                <li>Works with personal Google accounts</li>
-            </ul>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col2:
-        st.markdown("""
-        <div class="glass-panel">
-            <h4>🔒 Privacy & Security</h4>
-            <ul>
-                <li>OAuth 2.0 authentication (industry standard)</li>
-                <li>Credentials stored locally only</li>
-                <li>No data sent to third parties</li>
-                <li>You control all permissions</li>
-                <li>Revoke access anytime from Google settings</li>
-            </ul>
+    # Feature cards in a grid
+    st.markdown("### ✨ Features")
+    c1, c2, c3 = st.columns(3)
+    features = [
+        ("📊", "Live Dashboard", "Storage stats and recent files"),
+        ("🔍", "File Search", "Search your entire Drive instantly"),
+        ("📈", "Folder Analytics", "Charts and visual file trees"),
+        ("🗂️", "Folder Explorer", "Browse and filter your folders"),
+        ("🚀", "Recursive Copy", "Copy folders with live progress"),
+        ("🔐", "Self-Service Auth", "Upload credentials — no config needed"),
+    ]
+    for i, (icon, title, desc) in enumerate(features):
+        col = [c1, c2, c3][i % 3]
+        col.markdown(f"""
+        <div class="feature-card">
+            <span class="feature-icon">{icon}</span>
+            <div class="feature-title">{title}</div>
+            <div class="feature-desc">{desc}</div>
         </div>
         """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    st.markdown("### 🏗️ Architecture")
-    st.markdown("""
-    ```
-    ┌──────────────────────────────────────────────┐
-    │               Streamlit Frontend              │
-    │  Dashboard │ Explorer │ Analytics │ Copy Tool │
-    ├──────────────────────────────────────────────┤
-    │            GoogleDriveManager Class           │
-    │  Auth · Storage · Search · Analyze · Copy     │
-    ├──────────────────────────────────────────────┤
-    │           Google Drive API v3 (REST)          │
-    └──────────────────────────────────────────────┘
-    ```
-    """)
+    col_left, col_right = st.columns(2)
+
+    with col_left:
+        st.markdown("### 🔒 Privacy & Security")
+        st.markdown("""
+        <div class="glass-panel">
+            <ul>
+                <li>OAuth 2.0 authentication (industry standard)</li>
+                <li>Credentials stay in your browser session only</li>
+                <li>No data sent to third-party servers</li>
+                <li>You control all permissions</li>
+                <li>Revoke access anytime from Google settings</li>
+                <li>Tokens auto-refresh and never persisted on disk</li>
+            </ul>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col_right:
+        st.markdown("### 🏗️ Architecture")
+        st.markdown("""
+        <div class="arch-layer" style="animation-delay:0s;">
+            <div class="arch-title">Streamlit Frontend</div>
+            <div class="arch-sub">Dashboard · Explorer · Analytics · Copy Tool</div>
+        </div>
+        <div class="arch-connector">▼</div>
+        <div class="arch-layer" style="animation-delay:0.1s;">
+            <div class="arch-title">GoogleDriveManager</div>
+            <div class="arch-sub">Auth · Storage · Search · Analyze · Copy</div>
+        </div>
+        <div class="arch-connector">▼</div>
+        <div class="arch-layer" style="animation-delay:0.2s;">
+            <div class="arch-title">Google Drive API v3</div>
+            <div class="arch-sub">REST API · OAuth 2.0</div>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown("---")
 
@@ -71,18 +82,20 @@ def render_help():
     st.markdown("---")
 
     st.markdown("### 🐛 Troubleshooting")
-    with st.expander("credentials.json not found"):
-        st.markdown(
-            "Download OAuth credentials from Google Cloud Console, "
-            "rename to `credentials.json`, place in this folder, restart."
-        )
     with st.expander("Authentication not working"):
         st.markdown(
-            "Delete `token.pickle`, click Re-authenticate in sidebar, "
-            "grant all permissions."
+            "Click **Disconnect** in the sidebar, re-upload your credentials, "
+            "and generate a new authorization link. Make sure you grant all "
+            "requested permissions."
+        )
+    with st.expander("Invalid credentials file"):
+        st.markdown(
+            "The uploaded JSON must contain an `installed` or `web` key. "
+            "Download a fresh OAuth client ID from Google Cloud Console → "
+            "APIs & Services → Credentials → Desktop App."
         )
     with st.expander("Invalid folder ID"):
         st.markdown(
             "Copy the ID after `/folders/` in the Drive URL. "
-            "Use the Explorer tab to browse your folders."
+            "Use the Explorer tab to browse and find folder IDs."
         )

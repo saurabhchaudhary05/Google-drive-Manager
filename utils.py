@@ -22,6 +22,10 @@ def init_session_state():
         'folder_cache': [],
         'analysis_cache': {},
         'search_results': [],
+        'client_config': None,      # uploaded OAuth client JSON
+        'oauth_flow': None,         # in-progress Flow object
+        'auth_url': None,           # URL for user to visit
+        'user_creds': None,         # serialized Credentials dict
     }
     for k, v in defaults.items():
         if k not in st.session_state:

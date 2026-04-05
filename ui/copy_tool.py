@@ -2,13 +2,11 @@
 Copy Tool tab — recursive folder copy with progress and history.
 """
 
-import os
 from io import StringIO
 from datetime import datetime
 
 import streamlit as st
 
-from config import CREDENTIALS_PATH
 from drive_manager import GoogleDriveManager
 
 # Shared log buffer for copy operations
@@ -18,12 +16,19 @@ log_buffer = StringIO()
 def render_copy_tool(mgr: GoogleDriveManager):
     st.markdown("## 🚀 Copy Folder")
 
-    if not os.path.exists(CREDENTIALS_PATH):
-        st.error("Missing `credentials.json`. Check sidebar for setup guide.")
+    if not st.session_state.get('authenticated'):
+        st.markdown("""
+        <div class="welcome-card">
+            <span class="welcome-icon">🚀</span>
+            <div class="welcome-title">Copy Tool</div>
+            <div class="welcome-desc">Authenticate via the sidebar to copy entire Drive folders recursively.</div>
+        </div>
+        """, unsafe_allow_html=True)
         return
 
     st.markdown("""
     <div class="glass-panel">
+        <h4>📋 Recursive Folder Copy</h4>
         Copy an entire Google Drive folder — including all subfolders and
         files — to another location in your Drive. Supports Google Docs,
         Sheets, Slides, and any uploaded file types.
@@ -32,18 +37,28 @@ def render_copy_tool(mgr: GoogleDriveManager):
 
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("#### 📤 Source")
+        st.markdown("""
+        <div class="copy-input-card">
+            <h4>📤 Source Folder</h4>
+        </div>
+        """, unsafe_allow_html=True)
         source_id = st.text_input(
             "Source Folder ID",
             placeholder="Paste the folder ID you want to copy",
             key="copy_source",
+            label_visibility="collapsed",
         )
     with col2:
-        st.markdown("#### 📥 Destination")
+        st.markdown("""
+        <div class="copy-input-card">
+            <h4>📥 Destination Folder</h4>
+        </div>
+        """, unsafe_allow_html=True)
         dest_id = st.text_input(
             "Destination Folder ID",
             placeholder="Paste the parent folder ID to copy into",
             key="copy_dest",
+            label_visibility="collapsed",
         )
 
     st.markdown("")

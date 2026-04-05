@@ -2,11 +2,10 @@
 Dashboard tab — storage KPIs, gauge chart, donut breakdown, recent files.
 """
 
-import os
 import streamlit as st
 import plotly.graph_objects as go
 
-from config import TOKEN_PATH, get_file_info
+from config import get_file_info
 from drive_manager import GoogleDriveManager
 from utils import human_size
 
@@ -14,16 +13,24 @@ from utils import human_size
 def render_dashboard(mgr: GoogleDriveManager):
     st.markdown("## 📊 Dashboard")
 
-    if not os.path.exists(TOKEN_PATH):
-        st.info("Authenticate via the sidebar to view your Drive dashboard.")
+    if not st.session_state.get('authenticated'):
+        st.markdown("""
+        <div class="welcome-card">
+            <span class="welcome-icon">📊</span>
+            <div class="welcome-title">Dashboard</div>
+            <div class="welcome-desc">Authenticate via the sidebar to view your Drive dashboard with storage analytics and recent files.</div>
+        </div>
+        """, unsafe_allow_html=True)
         return
 
     if not mgr.service:
-        if not mgr.authenticate():
-            st.error("Could not connect to Google Drive.")
-            return
+        st.error("Could not connect to Google Drive.")
+        return
 
     about = mgr.get_storage_info()
+    if not about:
+        st.warning("Could not retrieve storage info. Your Google Drive API may not be enabled, "
+                   "or the OAuth scope was not granted. Try disconnecting and re-authenticating.")
     if about:
         quota = about.get('storageQuota', {})
         user_info = about.get('user', {})
@@ -59,26 +66,26 @@ def render_dashboard(mgr: GoogleDriveManager):
             fig = go.Figure(go.Indicator(
                 mode="gauge+number+delta",
                 value=pct,
-                number={'suffix': '%', 'font': {'size': 42}},
+                number={'suffix': '%', 'font': {'size': 36}},
                 gauge={
                     'axis': {'range': [0, 100]},
-                    'bar': {'color': '#6C63FF'},
-                    'bgcolor': 'rgba(255,255,255,0.05)',
+                    'bar': {'color': '#6C5CE7'},
+                    'bgcolor': '#F0EDFF',
                     'steps': [
-                        {'range': [0, 50], 'color': 'rgba(108,99,255,0.1)'},
-                        {'range': [50, 80], 'color': 'rgba(255,179,0,0.1)'},
-                        {'range': [80, 100], 'color': 'rgba(255,68,68,0.1)'},
+                        {'range': [0, 50], 'color': 'rgba(108,92,231,0.08)'},
+                        {'range': [50, 80], 'color': 'rgba(243,156,18,0.12)'},
+                        {'range': [80, 100], 'color': 'rgba(231,76,60,0.12)'},
                     ],
                     'threshold': {
-                        'line': {'color': '#FF4444', 'width': 3},
+                        'line': {'color': '#E74C3C', 'width': 3},
                         'thickness': 0.8, 'value': 90
                     }
                 },
-                title={'text': 'Storage Utilization'}
+                title={'text': 'Storage Utilization', 'font': {'size': 13}}
             ))
             fig.update_layout(
-                height=280, margin=dict(l=30, r=30, t=60, b=20),
-                paper_bgcolor='rgba(0,0,0,0)', font={'color': 'white'}
+                height=240, margin=dict(l=20, r=20, t=50, b=10),
+                paper_bgcolor='rgba(0,0,0,0)', font={'color': '#2D3436'}
             )
             st.plotly_chart(fig, use_container_width=True)
 
@@ -86,17 +93,18 @@ def render_dashboard(mgr: GoogleDriveManager):
             labels = ['Drive Files', 'Trash', 'Free']
             values = [drive_used, trash_used,
                       max(0, total - used) if total else 0]
-            colors = ['#6C63FF', '#FF4444', '#2D2D44']
+            colors = ['#6C5CE7', '#E74C3C', '#DFE6E9']
             fig2 = go.Figure(go.Pie(
                 labels=labels, values=values,
-                marker=dict(colors=colors), hole=0.55,
-                textinfo='label+percent', textfont=dict(size=12)
+                marker=dict(colors=colors, line=dict(color='#FFFFFF', width=2)),
+                hole=0.55,
+                textinfo='label+percent', textfont=dict(size=11)
             ))
             fig2.update_layout(
-                height=280, margin=dict(l=10, r=10, t=30, b=10),
-                paper_bgcolor='rgba(0,0,0,0)', font={'color': 'white'},
+                height=240, margin=dict(l=10, r=10, t=30, b=10),
+                paper_bgcolor='rgba(0,0,0,0)', font={'color': '#2D3436'},
                 showlegend=False,
-                title={'text': 'Storage Breakdown', 'font': {'size': 14}}
+                title={'text': 'Storage Breakdown', 'font': {'size': 13}}
             )
             st.plotly_chart(fig2, use_container_width=True)
 
@@ -116,4 +124,9 @@ def render_dashboard(mgr: GoogleDriveManager):
             </div>
             """, unsafe_allow_html=True)
     else:
-        st.caption("No recent files found.")
+        st.markdown("""
+        <div class="empty-state">
+            <span class="empty-icon">📂</span>
+            <div class="empty-text">No recent files found</div>
+        </div>
+        """, unsafe_allow_html=True)

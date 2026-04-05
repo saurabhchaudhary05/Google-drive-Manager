@@ -7,10 +7,6 @@ from typing import Tuple
 # Google Drive API scopes
 SCOPES = ['https://www.googleapis.com/auth/drive']
 
-# Credentials & token paths
-CREDENTIALS_PATH = 'credentials.json'
-TOKEN_PATH = 'token.pickle'
-
 # File type mappings: MIME type → (label, icon, color)
 FILE_TYPE_MAP = {
     'application/vnd.google-apps.folder': ('Folder', '📁', '#FFB347'),
